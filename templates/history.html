@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>History</title>
 
-  <link rel="stylesheet" href="static/auth.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
 <body>
@@ -26,22 +26,27 @@
     <input type="text" placeholder="Search...">
   </section>
 
-  <section>
+{% extends "base.html" %}
+
+{% block content %}
+<section>
+    <h2>Analysis History</h2>
     <table>
-      <tr>
-        <th>Text</th>
-        <th>Result</th>
-        <th>Date</th>
-      </tr>
-
-      <tr>
-        <td>Example text</td>
-        <td>Positive</td>
-        <td>2026-04-20</td>
-      </tr>
+        <tr>
+            <th>Text</th>
+            <th>Result</th>
+            <th>Date</th>
+        </tr>
+        {% for row in history_data %}
+        <tr>
+            <td>{{ row.text }}</td>
+            <td>{{ row.sentiment }}</td>
+            <td>{{ row.date }}</td>
+        </tr>
+        {% endfor %}
     </table>
-  </section>
-
+</section>
+{% endblock %}
 </main>
 
 </body>

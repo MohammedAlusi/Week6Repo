@@ -12,14 +12,14 @@
 <main class="auth-card">
   <h2>Login</h2>
 
-  <form method="POST" action="/login">
-
-  <input type="text" name="username" placeholder="Email or Username" required>
-
-  <input type="password" name="password" placeholder="Password" required>
-
-  <button type="submit" class="btn-primary">Login</button>
-
+  <form method="POST">
+    <!-- MUST BE name="username" -->
+    <input type="text" name="username" placeholder="Username or Email" required>
+    
+    <!-- MUST BE name="password" -->
+    <input type="password" name="password" placeholder="Password" required>
+    
+    <button type="submit">Login</button>
 </form>
 
   <p class="auth-link">

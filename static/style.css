@@ -168,3 +168,49 @@ body {
     margin-left: 0;
   }
 }
+.history-container {
+    background: white;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.history-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.history-table th {
+    background-color: #2563eb;
+    color: white;
+    padding: 10px;
+    text-align: left;
+}
+
+.history-table td {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+}
+
+.history-table tr:hover {
+    background-color: #f1f5f9;
+}
+
+.search-box input {
+    padding: 8px;
+    width: 300px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}.profile-container {
+    background: white;
+    padding: 30px;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    max-width: 600px;
+}
+
+.profile-card p {
+    font-size: 16px;
+    margin: 10px 0;
+}

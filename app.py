@@ -1,200 +1,139 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session
-from werkzeug.security import generate_password_hash, check_password_hash
-from sqlalchemy import create_engine, select, insert, update, func
-from sqlalchemy.exc import SQLAlchemyError
+import json
+import os
 from datetime import datetime
+from flask import Flask, render_template, request, redirect, url_for, session, flash
+from werkzeug.security import generate_password_hash, check_password_hash
 
-from config import Config
-from models import users, analysis_history  # Core tables
-
-# ------------------------
-# APP + DB SETUP
-# ------------------------
 app = Flask(__name__)
-app.config.from_object(Config)
+app.secret_key = 'super-secure-manager-key'
 
-engine = create_engine(Config.SQLALCHEMY_DATABASE_URI)
+# --- FILE PATHS ---
+USERS_FILE = 'users.json'
+HISTORY_FILE = 'history.json'
 
+# --- INITIALIZE JSON FILES ---
+def init_files():
+    for file in [USERS_FILE, HISTORY_FILE]:
+        if not os.path.exists(file):
+            with open(file, 'w') as f:
+                json.dump([], f)
 
-# ------------------------
-# HOME
-# ------------------------
+init_files()
+
+def load_data(filename):
+    with open(filename, 'r') as f:
+        return json.load(f)
+
+def save_data(filename, data):
+    with open(filename, 'w') as f:
+        json.dump(data, f, indent=4)
+
+# --- ROUTES ---
+
 @app.route('/')
 def home():
-    return render_template('login.html')
+    if "user_id" in session:
+        return redirect(url_for('analyze'))
+    return redirect(url_for('login'))
 
-
-# ------------------------
-# REGISTER
-# ------------------------
 @app.route('/register', methods=['GET', 'POST'])
 def register():
+    if request.method == 'POST':
+        users = load_data(USERS_FILE)
+        username = request.form.get('username')
+        email = request.form.get('email')
+        password = request.form.get('password')
 
-    if request.method == 'GET':
-        return render_template('register.html')
+        if any(u['username'] == username or u['email'] == email for u in users):
+            flash("Username or Email already exists!", "danger")
+            return redirect(url_for('register'))
 
-    data = request.form
-    username = data.get('username')
-    email = data.get('email')
-    password = data.get('password')
+        new_user = {
+            "id": len(users) + 1,
+            "username": username,
+            "email": email,
+            "password_hash": generate_password_hash(password),
+            "created_at": datetime.now().strftime("%Y-%m-%d")
+        }
+        users.append(new_user)
+        save_data(USERS_FILE, users)
+        flash("Registration successful! Please login.", "success")
+        return redirect(url_for('login'))
+    
+    return render_template('register.html')
 
-    with engine.connect() as conn:
-        try:
-            # check if user exists
-            check_stmt = select(users).where(
-                (users.c.username == username) |
-                (users.c.email == email)
-            )
-            existing_user = conn.execute(check_stmt).fetchone()
-
-            if existing_user:
-                return jsonify({"error": "User already exists"}), 400
-
-            # insert user
-            insert_stmt = insert(users).values(
-                username=username,
-                email=email,
-                password_hash=generate_password_hash(password),
-                created_at=datetime.utcnow()
-            )
-
-            result = conn.execute(insert_stmt)
-            conn.commit()
-
-            return jsonify({
-                "message": "User created",
-                "user_id": result.inserted_primary_key[0],
-                "redirect": "/analyze"
-            }), 201
-
-        except SQLAlchemyError:
-            conn.rollback()
-            raise
-
-
-# ------------------------
-# LOGIN
-# ------------------------
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    if request.method == 'POST':
+        users = load_data(USERS_FILE)
+        # Use 'username' to match the HTML input name
+        identifier = request.form.get('username') 
+        password = request.form.get('password')
 
-    if request.method == 'GET':
-        return render_template('login.html')
+        user = next((u for u in users if u['username'] == identifier or u['email'] == identifier), None)
 
-    data = request.form
-    username_or_email = data.get('username')
-    password = data.get('password')
+        if user and check_password_hash(user['password_hash'], password):
+            session.clear()
+            session["user_id"] = user['id']
+            session["username"] = user['username']
+            return redirect(url_for('analyze'))
+        
+        flash("Invalid username/email or password.", "danger")
+    return render_template('login.html')
 
-    with engine.connect() as conn:
-        try:
-            stmt = select(users).where(
-                (users.c.username == username_or_email) |
-                (users.c.email == username_or_email)
-            )
-
-            user = conn.execute(stmt).fetchone()
-
-            if not user:
-                return jsonify({"error": "User not found"}), 404
-
-            if not check_password_hash(user.password_hash, password):
-                return jsonify({"error": "Wrong password"}), 401
-
-            # update last login
-            update_stmt = update(users).where(
-                users.c.id == user.id
-            ).values(last_login=datetime.utcnow())
-
-            conn.execute(update_stmt)
-            conn.commit()
-
-            return redirect(url_for('analyze', user_id=user.id))
-
-
-        except SQLAlchemyError:
-            conn.rollback()
-            raise
-
-
-# ------------------------
-# ANALYZE PAGE
-# ------------------------
-@app.route('/analyze')
+@app.route('/analyze', methods=['GET', 'POST'])
 def analyze():
-    return render_template('analyze.html')
+    if "user_id" not in session:
+        return redirect(url_for('login'))
 
+    result = None
+    if request.method == 'POST':
+        text = request.form.get('text')
+        blob = TextBlob(text)
+        polarity = blob.sentiment.polarity
+        label = "Positive" if polarity > 0.1 else "Negative" if polarity < -0.1 else "Neutral"
+        
+        history = load_data(HISTORY_FILE)
+        new_entry = {
+            "user_id": session["user_id"],
+            "input_text": text,
+            "sentiment_label": label,
+            "confidence_score": round(abs(polarity), 2),
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        history.append(new_entry)
+        save_data(HISTORY_FILE, history)
+        result = {"label": label, "score": round(polarity, 2)}
 
-# ------------------------
-# SAVE ANALYSIS (CORE VERSION)
-# ------------------------
-@app.route('/save-analysis', methods=['POST'])
-def save_analysis():
+    return render_template('analyze.html', result=result)
 
-    data = request.json
+@app.route('/history')
+def history():
+    if "user_id" not in session:
+        return redirect(url_for('login'))
+    
+    all_history = load_data(HISTORY_FILE)
+    # Match the variable name 'logs' used in your template
+    user_logs = [log for log in all_history if log['user_id'] == session["user_id"]]
+    return render_template('history.html', logs=user_logs)
 
-    user_id = data.get("user_id")
-    text = data.get("input_text")
-    label = data.get("sentiment_label")
-    score = data.get("confidence_score")
-
-    with engine.connect() as conn:
-        try:
-            stmt = insert(analysis_history).values(
-                user_id=user_id,
-                input_text=text,
-                sentiment_label=label,
-                confidence_score=score,
-                analysis_timestamp=datetime.utcnow()
-            )
-
-            conn.execute(stmt)
-            conn.commit()
-
-            return jsonify({"message": "Analysis saved"}), 201
-
-        except SQLAlchemyError:
-            conn.rollback()
-            raise
-
-
-# ------------------------
-# PROFILE
-# ------------------------
 @app.route('/profile')
 def profile():
-    user_id = session.get("user_id")
+    if "user_id" not in session:
+        return redirect(url_for('login'))
 
-    if not user_id:
-        return redirect(url_for("login"))
+    users = load_data(USERS_FILE)
+    user = next((u for u in users if u['id'] == session["user_id"]), None)
+    
+    all_history = load_data(HISTORY_FILE)
+    count = sum(1 for log in all_history if log['user_id'] == session["user_id"])
 
-    try:
-        with engine.connect() as conn:
-            # get user
-            user_stmt = select(users).where(users.c.id == user_id)
-            user = conn.execute(user_stmt).fetchone()
+    return render_template("profile.html", user=user, analysis_count=count)
 
-            if not user:
-                return jsonify({"error": "User not found"}), 404
+@app.route('/logout')
+def logout():
+    session.clear()
+    return redirect(url_for('login'))
 
-            # count analysis
-            count_stmt = select(func.count()).select_from(
-                analysis_history
-            ).where(analysis_history.c.user_id == user_id)
-
-            analysis_count = conn.execute(count_stmt).scalar()
-
-        return render_template(
-            "profile.html",
-            user=user,
-            analysis_count=analysis_count
-        )
-
-    except SQLAlchemyError as e:
-        return jsonify({"error": "Database error", "details": str(e)}), 500
-
-
-# ------------------------
-# RUN APP
-# ------------------------
 if __name__ == "__main__":
     app.run(debug=True)

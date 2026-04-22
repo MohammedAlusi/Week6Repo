@@ -1,0 +1,9 @@
+[
+    {
+        "id": 1,
+        "username": "lili",
+        "email": "lili@gmail.com",
+        "password_hash": "scrypt:32768:8:1$itDM8uZ7JOiOdbjO$50daae7849114bd8b9b126659fdb17161c366acb76947a6f5b917d934a1bccae94ab18492f021ae7691ff0a5543f45c69dc8ca185bbcec6ebe9b595085f9236e",
+        "created_at": "2026-04-22"
+    }
+]

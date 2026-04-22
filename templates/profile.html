@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Profile</title>
-  <link rel="stylesheet" href="static/style.css">
+  <title>User Profile</title>
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 
 <body>
@@ -13,34 +13,54 @@
   <h1>User Profile</h1>
 </header>
 
-<nav>
-  <a href="/analyze">Analyze</a>
-  <a href="/history">History</a>
-  <a href="/profile">Profile</a>
+<nav aria-label="Main navigation">
+  <ul>
+    <li><a href="/analyze">Analyze</a></li>
+    <li><a href="/history">History</a></li>
+    <li><a href="/profile" aria-current="page">Profile</a></li>
+  </ul>
 </nav>
 
 <main>
 
-  <section>
-    <h2>User Info</h2>
-    <p>Username: John</p>
-    <p>Email: john@email.com</p>
-  </section>
+{% extends "base.html" %}
 
-  <section>
-    <h2>Statistics</h2>
-    <p>Total Analyses: 25</p>
-  </section>
+{% block content %}
 
-  <section>
-    <h2>Recent Activity</h2>
-    <ul>
-      <li>Analyzed text - Positive</li>
-      <li>Analyzed text - Negative</li>
-    </ul>
-  </section>
+<section class="profile-container">
+
+    <h2>User Profile</h2>
+
+    <div class="profile-card">
+        <p><strong>Username:</strong> {{ user.username }}</p>
+        <p><strong>Email:</strong> {{ user.email }}</p>
+        <p><strong>Account Created:</strong>
+            {{ user.created_at }}
+        </p>
+
+        <p><strong>Last Login:</strong>
+            {% if user.last_login %}
+                {{ user.last_login}}
+            {% else %}
+                First Login
+            {% endif %}
+        </p>
+
+        <hr>
+
+        <p><strong>Total Analyses:</strong> {{ analysis_count }}</p>
+
+    </div>
+
+</section>
+
+{% endblock %}
 
 </main>
+
+<footer>
+  <p>&copy; 2026 Your App</p>
+</footer>
 
 </body>
 </html>
